@@ -5,11 +5,12 @@ import sqlite3
 
 class OrderQueries:
     @staticmethod
-    def filters(status: str | None, owner_id: str | None) -> tuple[str, tuple]:
+    def filters(statuses: tuple[str, ...], owner_id: str | None) -> tuple[str, tuple]:
         conditions, parameters = [], []
-        if status is not None:
-            conditions.append("status = ?")
-            parameters.append(status)
+        if statuses:
+            placeholders = ", ".join("?" for _ in statuses)
+            conditions.append(f"status IN ({placeholders})")
+            parameters.extend(statuses)
         if owner_id is not None:
             conditions.append("user_id = ?")
             parameters.append(owner_id)
@@ -29,17 +30,17 @@ class OrderQueries:
         return {**dict(row), "items": items}
 
     @staticmethod
-    def list_order_ids(connection: sqlite3.Connection, status: str | None, limit: int, offset: int,
+    def list_order_ids(connection: sqlite3.Connection, statuses: tuple[str, ...], limit: int, offset: int,
                        owner_id: str | None = None) -> list[str]:
-        where, parameters = OrderQueries.filters(status, owner_id)
+        where, parameters = OrderQueries.filters(statuses, owner_id)
         rows = connection.execute("SELECT id FROM orders" + where +
                                   " ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
                                   (*parameters, limit, offset)).fetchall()
         return [row["id"] for row in rows]
 
     @staticmethod
-    def count_orders(connection: sqlite3.Connection, status: str | None, owner_id: str | None = None) -> int:
-        where, parameters = OrderQueries.filters(status, owner_id)
+    def count_orders(connection: sqlite3.Connection, statuses: tuple[str, ...], owner_id: str | None = None) -> int:
+        where, parameters = OrderQueries.filters(statuses, owner_id)
         return connection.execute("SELECT count(*) FROM orders" + where, parameters).fetchone()[0]
 
     @staticmethod

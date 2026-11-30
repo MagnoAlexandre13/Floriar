@@ -5,9 +5,9 @@ from pathlib import Path
 import zipfile
 
 PROJECT = Path(__file__).resolve().parents[1]
-SOURCE_DIRECTORIES = ("backend", "dist", "docs", "scripts", "tests")
+SOURCE_DIRECTORIES = ("backend", "dist", "frontend", "docs", "scripts", "tests")
 SOURCE_FILES = (
-    "README.md", "ARTWORK.md", ".gitignore", "package.json", "package-lock.json",
+    "README.md", "ARTWORK.md", "DIAGRAMAS.md", "tsconfig.json", ".gitignore", "package.json", "package-lock.json",
     "playwright.config.mjs", "playwright.api.config.mjs", "requirements.txt", "requirements-test.txt",
 )
 IGNORED_DIRECTORIES = {"__pycache__", ".cache", "data", ".venv", "node_modules", ".git"}

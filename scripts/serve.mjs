@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const root=path.resolve('dist');
 const frontendPort=Number(process.env.PETAL_FRONTEND_PORT||4173);
-const apiPort=Number(process.env.PETAL_API_PORT||8010);
+const apiPort=Number(process.env.PETAL_API_PORT||8000);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'};
 const server=http.createServer((req,res)=>{
   try {
@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{
       const proxy=http.request({hostname:'127.0.0.1',port:apiPort,path:req.url,method:req.method,headers:req.headers},upstream=>{
         res.writeHead(upstream.statusCode,upstream.headers);upstream.pipe(res);
       });
-      proxy.on('error',()=>{if(!res.headersSent)res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:'api_unavailable',message:'Inicie o backend Python na porta 8010 para usar sua conta e seus pedidos.'}}));});
+      proxy.on('error',()=>{if(!res.headersSent)res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:'api_unavailable',message:`Inicie o backend Python na porta ${apiPort} para usar sua conta e seus pedidos.`}}));});
       proxy.setTimeout(10000,()=>proxy.destroy());req.pipe(proxy);return;
     }
     const target=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));

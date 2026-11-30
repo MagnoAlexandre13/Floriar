@@ -13,7 +13,11 @@
   <p id="auth-notice" role="status" aria-live="polite">Conferindo sua sessão…</p>
   <section id="account-panel" hidden aria-labelledby="account-title">
     <h2 id="account-title">Sua conta</h2><p id="account-name"></p><p id="account-email"></p><p id="account-role"></p>
-    <div class="actions"><a class="button" id="continue" href="/cliente">Meus pedidos</a><button id="logout" type="button" class="secondary">Sair da conta</button></div>
+    <div class="actions">
+      <a class="button" id="my-orders" href="/meus-pedidos.html">Meus pedidos</a>
+      <a class="button secondary" id="continue" href="/cliente">Fazer pedido</a>
+      <button id="logout" type="button" class="secondary">Sair da conta</button>
+    </div>
   </section>
   <div class="grid" id="auth-forms" hidden>
     <section aria-labelledby="login-title"><h2 id="login-title">Já tenho uma conta</h2>

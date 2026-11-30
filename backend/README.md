@@ -6,12 +6,12 @@ Portland e calendário no fuso `America/Los_Angeles`.
 
 ## Executar
 
-Na raiz `petal-and-stem`:
+Na pasta `Floriar`, onde fica o arquivo `requirements.txt`, execute os comandos abaixo.
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8010
+.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 No Linux/macOS, use `.venv/bin/python` no lugar de `.venv\Scripts\python.exe`.
@@ -21,6 +21,7 @@ As versões de dependências declaradas são as usadas na validação do backend
 | --- | --- |
 | `/cliente` | Cliente HTML/JavaScript que consome a API via `fetch()` |
 | `/conta.html` | Cadastro, login, perfil da conta e logout |
+| `/meus-pedidos.html` | Histórico de pedidos confirmados da conta conectada |
 | `/docs` | Swagger UI com requisições de teste e esquemas JSON |
 | `/redoc` | Outra visualização do contrato |
 | `/openapi.json` | Contrato OpenAPI exportável em JSON |
@@ -32,7 +33,7 @@ continua acessível sem isso.
 
 ## Endpoints
 
-Base: `http://127.0.0.1:8010`. Corpos e respostas da API usam JSON.
+O endereço base é `http://127.0.0.1:8000`. A API usa JSON nos corpos de requisição e resposta. O logout retorna HTTP 204 com corpo vazio.
 
 | Método | Endpoint | Sucesso | Função |
 | --- | --- | --- | --- |
@@ -46,6 +47,8 @@ Base: `http://127.0.0.1:8010`. Corpos e respostas da API usam JSON.
 | GET | `/api/produtos/{product_id}/datas` | 200 | Datas e motivos de indisponibilidade |
 | GET | `/api/entrega/{zip_code}` | 200 | Frete por buquê para o ZIP informado |
 | POST | `/api/pedidos` | 201 | Validar e criar pedido; cabeçalho `Location` aponta para consulta |
+| POST | `/api/pedidos/checkout` | 201 | Concluir a compra, confirmar o pedido e exibi-lo no histórico |
+| GET | `/api/pedidos/meus` | 200 | Listar pedidos em preparação, enviados ou entregues da conta conectada |
 | GET | `/api/pedidos` | 200 | Listar pedidos com `status`, `limit` e `offset` opcionais |
 | GET | `/api/pedidos/{order_id}` | 200 | Consultar pedido por UUID |
 | PATCH | `/api/pedidos/{order_id}/status` | 200 | Alterar estado respeitando as transições |
@@ -109,9 +112,10 @@ não está exposta por endpoints públicos.
 
 Por padrão, o cookie permite o HTTP local. Em uma hospedagem HTTPS, configure
 `PETAL_COOKIE_SECURE=true` e os endereços permitidos na configuração da aplicação.
-As páginas funcionam diretamente na porta 8010. No desenvolvimento com Node na
+As páginas funcionam diretamente na porta 8000. No desenvolvimento com Node na
 porta 4173, `scripts/serve.mjs` encaminha `/api/`, `/cliente` e a documentação
-para o backend na porta 8010. Uma hospedagem apenas estática não executa o login.
+para o backend na porta 8000. Para usar outra porta, configure `PETAL_API_PORT`
+antes de iniciar o Node. Uma hospedagem apenas estática não executa o login.
 
 No Swagger, entre primeiro em `/conta.html` no mesmo endereço do servidor e
 abra `/docs`. O navegador já enviará o cookie; preencha `X-CSRF-Token` nas
@@ -170,9 +174,8 @@ O calendário depende do dia atual no fuso do estúdio.
 | `color` | string | Valor de `colors` do produto; padrão `original` |
 | `description` | string | De 10 a 1000 caracteres quando enviada; descrição do arranjo imaginado |
 
-As páginas da loja e do cliente solicitam a descrição do buquê obrigatoriamente,
-separada da mensagem do cartão. A API permite omitir `description` para manter
-compatibilidade com clientes anteriores; nesse caso, o valor salvo é vazio.
+A descrição do buquê é opcional e separada da mensagem do cartão. Quando
+preenchida, deve ter de 10 a 1000 caracteres.
 As cores são `original` (paleta da foto), `yellow` (amarelo), `pink` (rosa),
 `white` (branco), `red` (vermelho) e `lilac` (lilás), conforme a lista `colors`
 de cada produto. Girassóis aceitam `original`, `yellow`, `white` e `pink`;
@@ -286,7 +289,7 @@ com `location`, `message` e `type`, sem repetir os valores enviados pelo cliente
 Com o servidor ativo:
 
 ```powershell
-$petalBase = 'http://127.0.0.1:8010'
+$petalBase = 'http://127.0.0.1:8000'
 $petalCredentials = Get-Credential -Message 'Entre com uma conta já cadastrada'
 $petalLoginBody = @{ email = $petalCredentials.UserName; password = $petalCredentials.GetNetworkCredential().Password } | ConvertTo-Json
 $petalAuth = Invoke-RestMethod "$petalBase/api/auth/login" -Method Post -ContentType 'application/json' -Body $petalLoginBody -SessionVariable petalSession
@@ -343,7 +346,7 @@ $env:PETAL_DB_PATH = 'C:\caminho\para\meu-banco.sqlite3'
 | `database.py` | Conexões e transações SQLite e inicialização do esquema e catálogo |
 | `schema.sql` | Tabelas, relacionamentos, restrições e índices |
 | `catalog.json` | Dados iniciais dos cinco buquês, incluindo girassóis |
-| `client.html` / `client.js` | Cliente REST demonstrativo |
+| `client.html` / `../frontend/src/client.ts` | Cliente REST demonstrativo. O compilador gera `../dist/client.js`, que o FastAPI serve em `/cliente.js`. |
 | `../tests/test_backend.py` | Testes HTTP com banco temporário |
 
 A organização por recurso se repete nas camadas:
@@ -396,14 +399,10 @@ continuam junto ao gerenciamento de conexões; a carga dos produtos usa as queri
 
 As contas e os pedidos têm autenticação e autorização conforme a seção acima.
 Não há recuperação de senha por e-mail, verificação de e-mail ou MFA nesta versão.
-Não há pagamentos,
-estoque real, assinaturas ou serviço de entrega. Repetir um POST cria outro pedido;
-o cliente bloqueia o botão durante o envio, mas não há idempotência entre requisições.
-
-A página `/cliente` é o cliente integrado desta API. A interface original
-`dist/app.js` permanece independente: seu catálogo e carrinho continuam locais.
-CORS permite os endereços Node de desenvolvimento `http://127.0.0.1:4173` e
-`http://localhost:4173`, caso a integração da loja seja feita depois.
+Ao concluir a compra no carrinho, a API registra o pedido em `em_preparacao`
+e o inclui no histórico da conta. Uma nova tentativa com o mesmo cabeçalho `Idempotency-Key`
+e os mesmos itens retorna o pedido original. O sistema trabalha com dados
+demonstrativos e não realiza pagamentos ou entregas.
 
 ## Verificação
 
@@ -426,16 +425,4 @@ próprio servidor na porta 8001 e usa um banco separado em uma pasta temporária
 Para os scripts `npm run dev:api` e `npm run test:api`, o comando `python` deve
 apontar para o ambiente em que as dependências Python foram instaladas.
 
-Para a apresentação acadêmica, veja os [diagramas](../docs/DIAGRAMAS.md).
-No ZIP de entrega, inclua `backend/`, `dist/`, `docs/`, `tests/`, `scripts/`,
-README, arquivos de dependências e licenças. Exclua `.git/`, `.venv/`,
-`node_modules/`, bancos gerados e caches; os dados iniciais são recriados pelo servidor.
 
-O empacotamento pode ser feito com:
-
-```powershell
-python scripts/package-project.py
-```
-
-O arquivo `petal-and-stem-entrega.zip` é criado na pasta acima do projeto. Para
-gerar outra entrega sem substituir a anterior, use `--output outro-nome.zip`.

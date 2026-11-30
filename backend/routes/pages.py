@@ -15,4 +15,4 @@ def demo_client():
 
 @router.get("/cliente.js", response_class=FileResponse, include_in_schema=False)
 def demo_script():
-    return FileResponse(BACKEND_DIR / "client.js", media_type="text/javascript")
+    return FileResponse(BACKEND_DIR.parent / "dist" / "client.js", media_type="text/javascript")

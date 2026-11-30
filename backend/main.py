@@ -55,7 +55,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         allow_origins=app.state.allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH"],
-        allow_headers=["Content-Type", "X-CSRF-Token"],
+        allow_headers=["Content-Type", "X-CSRF-Token", "Idempotency-Key"],
     )
     register_exception_handlers(app)
     app.include_router(router)

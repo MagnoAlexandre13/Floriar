@@ -1,11 +1,12 @@
 # Diagramas — Petal & Stem
 
-O escopo destes artefatos é o backend e o cliente REST local em `/cliente`.
-O cliente pode consultar produtos, criar e acompanhar pedidos e demonstrar a
-atualização dos estados. Não há pagamento nem entrega real. O cliente precisa
-entrar na conta para criar ou consultar seus pedidos. O administrador consulta
-todos os pedidos e atualiza as etapas; o cliente pode cancelar os próprios
-pedidos antes do envio. O catálogo permanece público.
+Os diagramas cobrem a loja, a conta, o cliente REST local em `/cliente` e a API.
+O catálogo é público. A conta autenticada pode concluir uma compra
+demonstrativa no carrinho e acompanhar os pedidos confirmados em **Meus
+pedidos**. A ferramenta em `/cliente` também permite criar pedidos no estado
+`recebido`. O administrador atualiza as etapas dos pedidos, e o cliente pode
+cancelar os próprios pedidos antes do envio. A demonstração funciona sem
+cobrança ou entrega real.
 
 ## Casos de uso (UML em PlantUML)
 
@@ -16,8 +17,8 @@ abra-o em um renderizador PlantUML; editores sem esse suporte mostrarão o códi
 @startuml
 left to right direction
 actor Cliente
-actor "Operador (demonstração)" as Operador
-rectangle "Petal & Stem — API REST" {
+actor Administrador as Operador
+rectangle "Petal & Stem" {
   usecase "Criar conta" as Cadastro
   usecase "Entrar na conta" as Login
   usecase "Sair da conta" as Logout
@@ -25,9 +26,12 @@ rectangle "Petal & Stem — API REST" {
   usecase "Consultar produto" as Produto
   usecase "Consultar frete e datas" as Entrega
   usecase "Criar pedido demonstrativo" as Criar
+  usecase "Concluir compra no carrinho" as Checkout
   usecase "Validar itens e calcular total" as Validar
   usecase "Consultar pedido" as Consultar
-  usecase "Listar pedidos" as Listar
+  usecase "Cancelar pedido próprio antes do envio" as Cancelar
+  usecase "Consultar meus pedidos confirmados" as Historico
+  usecase "Listar todos os pedidos" as Listar
   usecase "Atualizar estado" as Atualizar
 }
 Cliente --> Catalogo
@@ -37,8 +41,12 @@ Cliente --> Logout
 Cliente --> Produto
 Cliente --> Entrega
 Cliente --> Criar
+Cliente --> Checkout
+Cliente --> Historico
 Cliente --> Consultar
+Cliente --> Cancelar
 Criar ..> Validar : <<include>>
+Checkout ..> Validar : <<include>>
 Operador --> Listar
 Operador --> Consultar
 Operador --> Atualizar
@@ -171,9 +179,10 @@ classDiagram
     }
     class OrderController {
         +Database database
-        +create_order(payload, actor)
+        +create_order(payload, actor, checkout_id, confirmed)
         +order(order_id, actor)
         +orders(status, limit, offset, actor)
+        +my_confirmed_orders(limit, offset, actor)
         +update_status(order_id, target, actor)
     }
     class SystemController {
@@ -187,8 +196,8 @@ classDiagram
     }
     class OrderQueries {
         +get_order(connection, order_id)
-        +list_order_ids(connection, status, limit, offset)
-        +count_orders(connection, status)
+        +list_order_ids(connection, statuses, limit, offset, owner_id)
+        +count_orders(connection, statuses, owner_id)
         +insert_order(connection, order)
         +insert_items(connection, order_id, items)
         +update_status(connection, order_id, status, updated_at)
@@ -276,6 +285,7 @@ classDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> recebido : POST /api/pedidos
+    [*] --> em_preparacao : POST /api/pedidos/checkout
     recebido --> em_preparacao : PATCH status
     recebido --> cancelado : PATCH status
     em_preparacao --> enviado : PATCH status
@@ -285,28 +295,32 @@ stateDiagram-v2
     cancelado --> [*]
 ```
 
-Transições não desenhadas retornam HTTP 409. Repetir o estado atual retorna
-HTTP 200 sem alteração. A leitura do estado e sua atualização são realizadas
+O cliente pode cancelar um pedido próprio em `recebido` ou `em_preparacao`.
+O administrador pode avançar as etapas. Para quem tem permissão, solicitar
+uma transição inválida entre estados conhecidos retorna HTTP 409. Repetir
+o estado atual retorna HTTP 200 sem alteração. A leitura do estado e sua atualização são realizadas
 na mesma transação SQLite para evitar transições concorrentes inconsistentes.
+**Meus pedidos** exibe apenas os pedidos da conta em `em_preparacao`,
+`enviado` ou `entregue`.
 
-## Sequência de criação de pedido (Mermaid)
+## Sequência de finalização da compra (Mermaid)
 
 ```mermaid
 sequenceDiagram
     actor Pessoa
-    participant Cliente as Cliente HTML/JS
+    participant Cliente as Loja no navegador
     participant API as Rotas FastAPI e schemas
     participant Controle as OrderController
     participant Queries as ProductQueries e OrderQueries
     participant Banco as SQLite
     Pessoa->>Cliente: Escolher produto e entrega
-    Cliente->>API: GET /api/produtos e /datas
-    API-->>Cliente: 200 JSON
-    Pessoa->>Cliente: Criar pedido demonstrativo
-    Cliente->>API: POST /api/pedidos (JSON, cookie e CSRF)
+    Pessoa->>Cliente: Revisar carrinho e concluir compra
+    Cliente->>API: GET /api/auth/me
+    API-->>Cliente: Sessão autenticada e token CSRF
+    Cliente->>API: POST /api/pedidos/checkout (itens, cookie, CSRF e Idempotency-Key)
     API->>API: Validar sessão, CSRF e usuário
     API->>API: Validar contrato Pydantic
-    API->>Controle: create_order(payload)
+    API->>Controle: create_order(payload, actor, checkout_id, confirmed=True)
     Controle->>Banco: BEGIN IMMEDIATE via Database
     Controle->>Queries: get_product(conexão, produto)
     Queries->>Banco: SELECT produtos
@@ -315,11 +329,21 @@ sequenceDiagram
     Controle->>Controle: Validar entrega e calcular em centavos
     alt Todos os itens válidos
         Controle->>Queries: insert_order e insert_items
-        Queries->>Banco: INSERT pedido e itens
+        Queries->>Banco: INSERT pedido em_preparacao e itens
         Controle->>Banco: COMMIT via Database
         Controle-->>API: Pedido completo
         API-->>Cliente: 201 JSON + Location
-        Cliente-->>Pessoa: Identificador e total
+        Cliente-->>Pessoa: Confirmação, identificador e total
+        Pessoa->>Cliente: Abrir Meus pedidos
+        Cliente->>API: GET /api/pedidos/meus
+        API->>Controle: my_confirmed_orders(limit, offset, actor)
+        Controle->>Queries: Listar pedidos por proprietário e estados confirmados
+        Queries->>Banco: SELECT pedidos da conta
+        Banco-->>Queries: Pedidos confirmados
+        Queries-->>Controle: Pedidos da conta
+        Controle-->>API: Página de pedidos
+        API-->>Cliente: 200 JSON
+        Cliente-->>Pessoa: Histórico da conta
     else Produto ou entrega inválidos
         Controle->>Banco: ROLLBACK via Database
         Controle-->>API: ShopError
@@ -327,3 +351,7 @@ sequenceDiagram
         Cliente-->>Pessoa: Mensagem de erro
     end
 ```
+
+Se a sessão estiver ausente, a loja pede que a pessoa entre na conta e mantém o
+carrinho. Uma nova tentativa com a mesma chave e os mesmos itens recupera o
+pedido já criado.

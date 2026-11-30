@@ -4,7 +4,7 @@ from datetime import date as Date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StrictBool, StrictInt
+from pydantic import BaseModel, Field, StrictBool, StrictInt, field_validator
 
 from .common import Color, InputModel, Size
 
@@ -18,8 +18,15 @@ class OrderItemCreate(InputModel):
     date: str = Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
     message: str = Field(default="", max_length=240)
     color: Color = "original"
-    description: str = Field(default="", min_length=10, max_length=1000,
-                             description="Como a pessoa imagina o buquê. Omitido em pedidos antigos.")
+    description: str = Field(default="", max_length=1000,
+                             description="Opcional. Quando preenchida, deve ter de 10 a 1000 caracteres.")
+
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, value: str) -> str:
+        if value and len(value) < 10:
+            raise ValueError("A descrição deve ter pelo menos 10 caracteres quando preenchida.")
+        return value
 
 
 class OrderCreate(InputModel):

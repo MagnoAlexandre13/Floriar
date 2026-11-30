@@ -4,15 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "tsc",
+    "predev": "npm run build",
+    "predev:api": "npm run build",
+    "pretest:api-browser": "npm run build",
+    "pretest": "npm run build",
     "dev": "node scripts/serve.mjs",
-    "dev:api": "python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8010",
+    "dev:api": "python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000",
     "test:api": "python -B -m unittest discover -s tests -p test_*.py -v",
     "test:api-browser": "playwright test --config playwright.api.config.mjs",
     "test": "node --test tests/shop.test.mjs",
-    "check": "node --check dist/app.js && node --check dist/shop.js && node --check dist/auth-api.js && node --check dist/account.js && node --check dist/session-nav.js && node --check backend/client.js && node --check scripts/serve.mjs"
+    "check": "tsc --noEmit && node --check scripts/serve.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@playwright/test": "^1.64.1"
+    "@playwright/test": "^1.64.1",
+    "typescript": "^5.9.3"
   }
 }

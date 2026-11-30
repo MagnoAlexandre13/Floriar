@@ -11,7 +11,7 @@ test('girassóis permitem escolher tamanho, cor e descrição sem misturar perso
   await page.locator('#delivery-zip').fill('97201');
   await page.getByRole('button',{name:'Consultar ZIP',exact:true}).click();
   await selectAvailableDate(page);
-  await expect(page.locator('#add-to-bag')).toBeDisabled();
+  await expect(page.locator('#add-to-bag')).toBeEnabled();
   await page.locator('#bouquet-description').fill('<b>Girassóis com folhagens leves e papel kraft.</b>');
   await expect(page.locator('#add-label')).toHaveText(`Adicionar ao carrinho · ${money(104)}`);
   await page.locator('#add-to-bag').click();
@@ -54,7 +54,7 @@ test('complete purchase configuration, delivery rejection, bag edits and persist
   await page.locator('.bag-message summary').click();await page.locator('.bag-message textarea').fill('<b>Thinking of you</b>');await page.getByRole('button',{name:'Salvar mensagem'}).click();
   await page.reload();await page.getByRole('button',{name:'Abrir carrinho, 2 itens'}).click();await expect(page.locator('.grand-total')).toContainText(money(144));await expect(page.locator('[data-bag-date]')).toHaveValue(date);
   await page.locator('.bag-message summary').click();await expect(page.locator('.bag-message textarea')).toHaveValue('<b>Thinking of you</b>');
-  await page.getByRole('button',{name:'Revisar carrinho demonstrativo'}).click();await expect(page.locator('#info-dialog')).toContainText('Nenhum pedido foi feito ou confirmado.');await expect(page.locator('.review-list')).toContainText('<b>Thinking of you</b>');await expect(page.locator('.review-list b')).toHaveCount(0);
+  await page.getByRole('button',{name:'Revisar carrinho demonstrativo'}).click();await expect(page.getByRole('button',{name:'Concluir compra'})).toBeVisible();await expect(page.locator('.review-list')).toContainText('<b>Thinking of you</b>');await expect(page.locator('.review-list b')).toHaveCount(0);
   await page.getByRole('button',{name:'Voltar ao carrinho'}).click();await page.getByRole('button',{name:'Remover Manhã de Domingo'}).click();await expect(page.locator('.empty-bag')).toBeVisible();expect(errors).toEqual([]);
 });
 test('delivery edits require a fresh ZIP check and unavailable dates stay disabled',async({page})=>{await openProduct(page);await page.locator('#delivery-zip').fill('97201');await page.getByRole('button',{name:'Consultar ZIP',exact:true}).click();await selectAvailableDate(page);await expect(page.locator('#add-to-bag')).toBeEnabled();expect(await page.locator('#delivery-date option[disabled]').count()).toBeGreaterThan(1);await page.locator('#delivery-zip').fill('97206');await expect(page.locator('#add-to-bag')).toBeDisabled();await page.getByRole('button',{name:'Consultar ZIP',exact:true}).click();await expect(page.locator('#purchase-delivery')).toHaveText(money(9));});

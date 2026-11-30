@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Meus pedidos — Petal &amp; Stem</title>
+  <link rel="icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="account.css">
+  <script type="module" src="my-orders.js"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Navegação">
+      <a class="brand" href="/">Petal &amp; Stem.</a>
+      <a href="/conta.html">Minha conta</a>
+    </nav>
+    <h1>Meus pedidos</h1>
+    <p id="orders-notice" role="status">Carregando seus pedidos…</p>
+    <a class="button" id="orders-login" href="/conta.html?next=/meus-pedidos.html" hidden>Entrar na conta</a>
+    <div id="orders-list" class="order-history"></div>
+    <button id="more-orders" class="secondary" type="button" hidden>Carregar mais pedidos</button>
+  </main>
+</body>
+</html>
